@@ -49,7 +49,7 @@ static int aac_init(rad_codec_ctx_t *ctx, rss_config_t *cfg, int sample_rate)
 	/* HE-AAC needs Fs >= 32kHz (the Fs/2 SBR core collapses below);
 	 * clamp an explicit request rather than failing encoder open. */
 	const char *profile = rss_config_get_str(cfg, "audio", "aac_profile", "lc");
-	enum faac_object_type object = FAAC_OBJ_LOW;
+	enum faac_object_type object = FAAC_OBJ_LC;
 	if (strcmp(profile, "he") == 0) {
 		if (sample_rate >= 32000) {
 			object = FAAC_OBJ_HE_AAC_V1;
@@ -75,14 +75,13 @@ static int aac_init(rad_codec_ctx_t *ctx, rss_config_t *cfg, int sample_rate)
 		return -1;
 	}
 	params.sample_rate = (uint32_t)sample_rate;
-	params.num_channels = 1;
-	params.mpeg_version = FAAC_MPEG4;
+	params.channels = 1;
 	params.object_type = object;
-	params.joint_mode = FAAC_JOINT_NONE;
-	params.use_tns = false;
-	params.bit_rate = (uint32_t)bitrate; /* per channel; mono */
+	params.stereo_mode = FAAC_STEREO_LR;
+	params.flags &= ~FAAC_FLAG_TNS;
+	params.bit_rate = (uint32_t)bitrate; /* whole-stream; mono */
 	params.bandwidth = 0;		     /* derive cutoff from bit_rate */
-	params.output_format = FAAC_STREAM_RAW;
+	params.stream_format = FAAC_STREAM_RAW;
 	params.input_format = FAAC_INPUT_16BIT;
 
 	status = faac_encoder_open(&params, &st->handle);

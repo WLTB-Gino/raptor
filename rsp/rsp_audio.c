@@ -165,17 +165,16 @@ rsp_audio_enc_t *rsp_audio_init(uint32_t input_codec, uint32_t sample_rate)
 		return NULL;
 	}
 	params.sample_rate = enc->output_rate;
-	params.num_channels = 1;
-	params.mpeg_version = FAAC_MPEG4;
+	params.channels = 1;
 	/* RTMP push stays AAC-LC: the FLV sequence header emitted here
 	 * carries no HE signaling, and the fixed 128k bitrate would never
 	 * select HE anyway. */
-	params.object_type = FAAC_OBJ_LOW;
-	params.joint_mode = FAAC_JOINT_NONE;
-	params.use_tns = false;
-	params.bit_rate = 128000; /* per channel; mono */
+	params.object_type = FAAC_OBJ_LC;
+	params.stereo_mode = FAAC_STEREO_LR;
+	params.flags &= ~FAAC_FLAG_TNS;
+	params.bit_rate = 128000; /* whole-stream; mono */
 	params.bandwidth = 0;	  /* derive cutoff from bit_rate */
-	params.output_format = FAAC_STREAM_RAW;
+	params.stream_format = FAAC_STREAM_RAW;
 	params.input_format = FAAC_INPUT_16BIT;
 
 	status = faac_encoder_open(&params, &enc->faac);
