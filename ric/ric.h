@@ -123,6 +123,14 @@ typedef struct {
 	/* GPIO pins (-1 = not used) */
 	int gpio_ircut;	 /* IR-cut filter pin (single GPIO mode) */
 	int gpio_ircut2; /* second pin for dual GPIO mode, -1 = single */
+	/*
+	 * gpio.ircut = 999 marks a filter hung off the TMI8152 pan/tilt
+	 * motor driver: the spi-tmi8152 module exposes a char device
+	 * (/dev/tmi8152_ir_cut) that takes the filter position as a
+	 * single byte, so there is no pin to export. gpio_ircut stays
+	 * -1 and this carries the sentinel.
+	 */
+	int tmi_ir_cut;
 	int gpio_irled;	 /* IR LED enable pin (ir850) */
 	int gpio_irled2; /* second IR LED pin (ir940), -1 = none */
 	/*

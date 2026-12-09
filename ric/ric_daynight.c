@@ -333,7 +333,10 @@ static void pwm_park(int ch, int period_ns)
 
 void ric_gpio_init(ric_state_t *st)
 {
-	gpio_export(st->settings.gpio_ircut);
+	/* The tmi8152 filter has no pin: the char device exists as soon
+	 * as the module is loaded, nothing to export or park. */
+	if (!st->settings.tmi_ir_cut)
+		gpio_export(st->settings.gpio_ircut);
 	if (st->settings.gpio_ircut2 >= 0)
 		gpio_export(st->settings.gpio_ircut2);
 	/* Park each bank off right at export: direction "out" leaves the
@@ -385,6 +388,26 @@ void ric_set_isp_mode(ric_mode_t mode)
 int ric_ircut_drive(ric_state_t *st, ric_mode_t pos)
 {
 	ric_config_t *c = &st->settings;
+
+	if (c->tmi_ir_cut) {
+		/* Filter hung off the TMI8152 motor driver: write the
+		 * position to the spi-tmi8152 char device ('1' = filter
+		 * in/day, '0' = filter out/night), same protocol the
+		 * thingino daynightd ircut script uses. */
+		int fd = open("/dev/tmi8152_ir_cut", O_WRONLY);
+		if (fd < 0) {
+			RSS_WARN("ircut: /dev/tmi8152_ir_cut: %s", strerror(errno));
+			return -1;
+		}
+		ssize_t n = write(fd, pos == RIC_MODE_NIGHT ? "0" : "1", 1);
+		close(fd);
+		if (n < 0) {
+			RSS_WARN("ircut: tmi8152 write failed: %s", strerror(errno));
+			return -1;
+		}
+		RSS_INFO("ircut: tmi8152 filter %s", pos == RIC_MODE_NIGHT ? "out (night)" : "in (day)");
+		return 0;
+	}
 
 	if (c->gpio_ircut < 0)
 		return -1;

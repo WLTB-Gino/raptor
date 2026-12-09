@@ -25,11 +25,12 @@
  *                                 whatever else it carries)
  *   -1 or ""                     (explicitly disabled, silent)
  * "ircut": 999 means the board's filter hangs off the tmi8152
- * motor-driver character device, which ric does not drive yet; that
- * is warned as unsupported, not misread as a pin. The retired o/O
- * drive-level suffix notation is rejected whole rather than
- * half-read: strtol stopping at a suffix used to hold one coil of a
- * dual H-bridge asserted while the other pin was never exported.
+ * motor-driver character device (/dev/tmi8152_ir_cut): ric drives
+ * it by writing '1' (day) / '0' (night) there instead of exporting
+ * a pin. The retired o/O drive-level suffix notation is rejected
+ * whole rather than half-read: strtol stopping at a suffix used to
+ * hold one coil of a dual H-bridge asserted while the other pin was
+ * never exported.
  *
  * One optional discovery source: raptor.conf's [ircut] section is
  * authoritative and is consulted first, and the file is absent on any
@@ -107,12 +108,6 @@ static bool gpio_pin_pair(const char *s, const char *key, int *pin, int *pin2)
 	if (endp == s || v == -1) {
 		if (endp == s && *s != '\0')
 			RSS_WARN("gpio.%s \"%s\" is not pin notation -- ignored", key, s);
-		return false;
-	}
-	if (v == TMI8152_DEV) {
-		RSS_WARN("gpio.%s is the tmi8152 motor-driver device (999), which ric does not "
-			 "support yet -- IR-cut switching stays off",
-			 key);
 		return false;
 	}
 	if (!valid_gpio((int)v))
@@ -370,11 +365,13 @@ void ric_json_gpio_load(ric_config_t *c, const char *path)
 		int pin = -1, pin2 = -1;
 		bool alow = false;
 		if (cJSON_IsNumber(ircut)) {
-			if (ircut->valueint == TMI8152_DEV)
-				RSS_WARN("gpio.ircut is the tmi8152 motor-driver device (999), "
-					 "which ric does not support yet -- IR-cut switching "
-					 "stays off");
-			else if (valid_gpio(ircut->valueint))
+			if (ircut->valueint == TMI8152_DEV) {
+				/* No pin to discover: the filter is driven
+				 * through the tmi8152 char device. */
+				c->tmi_ir_cut = true;
+				RSS_INFO("gpio.ircut 999: IR-cut filter on the tmi8152 "
+					 "motor-driver device");
+			} else if (valid_gpio(ircut->valueint))
 				pin = ircut->valueint;
 			else if (ircut->valueint > GPIO_PIN_MAX)
 				RSS_WARN("gpio.ircut %d is out of range -- ignored",
@@ -382,7 +379,13 @@ void ric_json_gpio_load(ric_config_t *c, const char *path)
 		} else if (cJSON_IsObject(ircut) && ircut_object_ok) {
 			ircut_object(ircut, &pin, &pin2, &alow);
 		} else if (cJSON_IsString(ircut) && ircut->valuestring) {
-			gpio_pin_pair(ircut->valuestring, "ircut", &pin, &pin2);
+			if (strcmp(ircut->valuestring, "999") == 0) {
+				c->tmi_ir_cut = true;
+				RSS_INFO("gpio.ircut 999: IR-cut filter on the tmi8152 "
+					 "motor-driver device");
+			} else {
+				gpio_pin_pair(ircut->valuestring, "ircut", &pin, &pin2);
+			}
 		}
 		if (pin >= 0) {
 			/* The pin's source carries its polarity: a plain form is
